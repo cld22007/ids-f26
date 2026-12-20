@@ -380,8 +380,8 @@ ax.set(
 plt.show()
 ```
 
-**Interpretation:** Prices are concentrated near both ends of the
-observed range, with fewer books in the middle.
+**Eight** of the 20 books fall in the highest price interval, compared
+with **four** in the lowest.
 
 These are demonstration prices, not representative market data.
 
@@ -446,14 +446,16 @@ Web scraping can be fragile because websites change over time.
 
 ## Scrape responsibly
 
-Before collecting data from a website:
-
-- **Check site policies:** Review terms of use and `robots.txt`.
-- **Limit requests:** Avoid unnecessary traffic or excessive request rates.
-- **Respect privacy:** Do not collect or expose sensitive personal data.
-- **Prefer APIs:** Use an official API when a suitable one is available.
+- **Check site policies.** Read the site's terms of use before scraping.
+- **Follow [`robots.txt`][robots].** It tells crawlers which paths to
+  avoid. It does not grant permission to scrape.
+- **Limit requests.** Pause between pages and skip repeat visits.
+- **Respect privacy.** Do not collect or expose sensitive personal data.
+- **Prefer APIs.** Use an official API when it provides the data you need.
 
 **Just because data are visible does not mean we should collect them.**
+
+[robots]: https://www.rfc-editor.org/rfc/rfc9309.html#section-1
 
 
 ## Three things to remember
