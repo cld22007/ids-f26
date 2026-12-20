@@ -4,8 +4,8 @@ subtitle: "Introduction to Data Science | Fall 2026"
 author: "Cristian Distefano"
 bibliography: references.bib
 nocite: |
-  @yan2026
-  @quartoDocs
+  @yan2026introduction
+  @posit2026quarto
 format:
   revealjs:
     width: 1280
@@ -48,7 +48,8 @@ and converting it into data that can be stored or analyzed.
 
 - **Input:** A webpage containing information we want.
 - **Process:** Request the page and extract relevant elements.
-- **Output:** Structured data, such as a pandas DataFrame [@mckinney2010].
+- **Output:** Structured data, such as a pandas DataFrame
+  [@mckinney2010data].
 
 ## Scraping versus APIs
 
@@ -90,7 +91,7 @@ Webpages are built from HTML elements that describe their content.
 
 We will use [Books to Scrape](https://books.toscrape.com/), a
 demonstration website designed for practicing web scraping
-[@booksToScrape].
+[@scrapinghub2016books].
 
 Our goal is to collect information about books from its catalog:
 
@@ -104,7 +105,8 @@ We will organize these values into a pandas DataFrame.
 
 ## Request the page
 
-We use `requests.get()` to download HTML [@requestsDocs].
+We use `requests.get()` to download HTML
+[@requestscontributors2026requests].
 
 ```{python}
 #| echo: true
@@ -148,7 +150,7 @@ print("Page title:", soup.title.get_text(strip=True))
 ## Understanding CSS selectors
 
 CSS selectors help BeautifulSoup find HTML elements
-[@beautifulSoupDocs].
+[@richardson2026beautifulsoup].
 
 | Selector | What it finds |
 |---|---|
@@ -311,7 +313,7 @@ The first page gives us 20 records with four fields each.
 ## Build a DataFrame
 
 Now we can turn our list of dictionaries into a pandas DataFrame
-[@pandas2026].
+[@pandasdevelopmentteam2026pandas].
 
 ```{python}
 #| echo: true
@@ -340,7 +342,8 @@ df[["title", "price_gbp", "rating", "availability"]].head(3)
 
 ## Create a histogram
 
-We can plot the distribution of prices with Matplotlib [@hunter2007].
+We can plot the distribution of prices with Matplotlib
+[@hunter2007matplotlib].
 
 ```{python}
 #| echo: true
@@ -380,8 +383,8 @@ ax.set(
 plt.show()
 ```
 
-**Eight** of the 20 books fall in the highest price interval, compared
-with **four** in the lowest.
+@fig-book-prices shows eight books in the highest price interval and four in
+the lowest.
 
 These are demonstration prices, not representative market data.
 
