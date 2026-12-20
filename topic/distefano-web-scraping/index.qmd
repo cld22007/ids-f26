@@ -48,7 +48,7 @@ and converting it into data that can be stored or analyzed.
 
 - **Input:** A webpage containing information we want.
 - **Process:** Request the page and extract relevant elements.
-- **Output:** Structured data, such as a pandas DataFrame.
+- **Output:** Structured data, such as a pandas DataFrame [@mckinney2010].
 
 ## Scraping versus APIs
 
@@ -318,7 +318,8 @@ conversion also completed successfully.
 
 ## Build a DataFrame
 
-Now we can turn our list of dictionaries into a pandas DataFrame.
+Now we can turn our list of dictionaries into a pandas DataFrame
+[@pandas2026].
 
 ```{python}
 #| echo: true
@@ -347,7 +348,7 @@ df[["title", "price_gbp", "rating", "availability"]].head(3)
 
 ## Create a histogram
 
-We can use Matplotlib to visualize the distribution of prices.
+We can plot the distribution of prices with Matplotlib [@hunter2007].
 
 ```{python}
 #| echo: true
