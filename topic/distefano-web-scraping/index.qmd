@@ -104,42 +104,44 @@ We will organize these values into a pandas DataFrame.
 
 ## Request the page
 
-Python's `requests` package lets us retrieve a webpage using
-HTTP [@requestsDocs].
+We use `requests.get()` to download HTML [@requestsDocs].
 
 ```{python}
 #| echo: true
 import requests
 
-url = "https://books.toscrape.com/"
-response = requests.get(url, timeout=10)
-response.raise_for_status()
-response.encoding = "utf-8"
+def get_page(url):
+    page = requests.get(url, timeout=10, allow_redirects=False)
+    page.raise_for_status()
+    if page.status_code != 200:
+        raise ValueError(f"Unexpected status {page.status_code}")
+    return page
 
+response = get_page("https://books.toscrape.com/")
 print("HTTP status:", response.status_code)
 ```
 
-- `requests.get()` sends an HTTP GET request.
 - `timeout=10` limits how long a socket can remain inactive.
-- `raise_for_status()` raises an error for unsuccessful HTTP responses.
+- `raise_for_status()` flags HTTP errors. We also reject redirects.
 
 ## Parse the HTML
 
-The response contains HTML, but we need a way to find specific elements.
+Now we need a way to find specific elements in the HTML.
 
 ```{python}
 #| echo: true
 from bs4 import BeautifulSoup
 
-soup = BeautifulSoup(response.text, "html.parser")
+def parse_page(response):
+    return BeautifulSoup(response.content, "html.parser")
 
+soup = parse_page(response)
 print("Page title:", soup.title.get_text(strip=True))
 ```
 
-BeautifulSoup turns the HTML into a searchable structure.
-
-- `response.text` contains the downloaded HTML.
-- `"html.parser"` tells BeautifulSoup how to parse it.
+- `response.content` gives BeautifulSoup the downloaded bytes.
+- BeautifulSoup can read the encoding declared in the HTML.
+- `"html.parser"` turns the HTML into a searchable tree.
 - `soup.title` finds the page's `<title>` element.
 
 
@@ -151,7 +153,7 @@ CSS selectors help BeautifulSoup find HTML elements
 | Selector | What it finds |
 |---|---|
 | `article.product_pod` | An article with class `product_pod` |
-| `h3 a` | A link inside an `h3` element |
+| `h3 a[title]` | A link with a `title` attribute inside an `h3` |
 | `.price_color` | An element with class `price_color` |
 | `p.star-rating` | A paragraph with class `star-rating` |
 
@@ -161,22 +163,20 @@ CSS selectors help BeautifulSoup find HTML elements
 
 ## Extract one book
 
-First, locate a book and the elements containing its information.
+Check for the title and price before reading them.
 
 ```{python}
 #| echo: true
+def title_and_price(book):
+    link = book.select_one("h3 a[title]")
+    price_tag = book.select_one(".price_color")
+    assert link is not None and price_tag is not None
+    return link["title"], price_tag.get_text(strip=True)
+
 book = soup.select_one("article.product_pod")
 assert book is not None
-
-link = book.select_one("h3 a")
-price_tag = book.select_one(".price_color")
-assert link is not None and price_tag is not None
-
-title = link["title"]
-price = price_tag.get_text(strip=True)
-
-print("Title:", title)
-print("Price:", price)
+title, price = title_and_price(book)
+print(f"{title}: {price}")
 ```
 
 - `["title"]` retrieves the full title from an HTML attribute.
@@ -216,8 +216,7 @@ books = soup.select("article.product_pod")
 print("Books found:", len(books))
 
 for book in books[:3]:
-    title = book.select_one("h3 a")["title"]
-    price = book.select_one(".price_color").get_text(strip=True)
+    title, price = title_and_price(book)
     print(f"{title}: {price}")
 ```
 
@@ -230,18 +229,17 @@ We can collect titles and prices for every book.
 
 ```{python}
 #| echo: true
-records = []
+def collect_books(books):
+    records = []
+    for book in books:
+        title, price = title_and_price(book)
+        records.append({
+            "title": title,
+            "price_text": price,
+        })
+    return records
 
-for book in books:
-    link = book.select_one("h3 a")
-    price_tag = book.select_one(".price_color")
-
-    assert link is not None and price_tag is not None
-
-    records.append({
-        "title": link["title"],
-        "price_text": price_tag.get_text(strip=True),
-    })
+records = collect_books(books)
 ```
 
 Each book becomes a dictionary in the `records` list.
@@ -253,10 +251,7 @@ Scraped prices are strings, so we need to clean them before analysis.
 
 ```{python}
 #| echo: true
-price_text = books[0].select_one(".price_color").get_text(
-    strip=True
-)
-
+price_text = records[0]["price_text"]
 price_gbp = float(price_text.replace("£", ""))
 
 print("Original:", repr(price_text))
@@ -275,20 +270,20 @@ We can add the remaining fields to each book's record.
 
 ```{python}
 #| echo: true
-for book, record in zip(books, records):
-    rating_tag = book.select_one("p.star-rating")
-    stock_tag = book.select_one(".availability")
+def add_details(books, records):
+    for book, record in zip(books, records, strict=True):
+        rating_tag = book.select_one("p.star-rating")
+        stock_tag = book.select_one(".availability")
+        assert rating_tag is not None and stock_tag is not None
 
-    assert rating_tag is not None and stock_tag is not None
+        record["rating"] = rating_tag["class"][-1]
+        record["availability"] = stock_tag.get_text(strip=True)
 
-    record["rating"] = rating_tag["class"][-1]
-    record["availability"] = stock_tag.get_text(strip=True)
+add_details(books, records)
 ```
 
-Each dictionary now contains a title, price string, rating,
-and availability.
-
-The HTML elements and records are matched in their original order.
+`zip()` pairs each listing with its record in the original order.
+With `strict=True`, unequal list lengths raise an error.
 
 
 ## Clean and check the records
@@ -297,23 +292,20 @@ Convert each price string to a numeric value.
 
 ```{python}
 #| echo: true
-assert len(books) == len(records)
+def clean_prices(records):
+    for record in records:
+        price_text = record.pop("price_text")
+        record["price_gbp"] = float(price_text.replace("£", ""))
 
-for record in records:
-    price_text = record.pop("price_text")
-    record["price_gbp"] = float(
-        price_text.replace("£", "")
-    )
-
-assert len(records) == 20
+clean_prices(records)
+assert len(books) == len(records) == 20
 assert all(len(record) == 4 for record in records)
 
 print("Records:", len(records))
 print("Fields:", list(records[0]))
 ```
 
-The checks confirm 20 records with four fields each. The price
-conversion also completed successfully.
+The first page gives us 20 records with four fields each.
 
 
 ## Build a DataFrame
@@ -395,17 +387,52 @@ These are demonstration prices, not representative market data.
 
 ## What about multiple pages?
 
-The catalog contains more books than can fit on one page.
+With pagination, we follow links until there is no next page.
 
-- Each catalog page displays up to **20 books**.
-- The full catalog contains **1,000 books across 50 pages**.
-- To collect everything, we would repeat the process for each page.
+```{python}
+#| echo: true
+from time import sleep
+from urllib.parse import urldefrag, urljoin, urlsplit
 
-The general workflow stays the same:
+def next_url(response, soup):
+    link = soup.select_one("li.next a[href]")
+    if link is None:
+        return None
+    url = urljoin(response.url, link["href"])
+    parts = urlsplit(url)
+    if parts.scheme != "https" or parts.netloc != "books.toscrape.com":
+        raise ValueError("Unexpected catalog link")
+    return urldefrag(url).url
 
-**Request page → Parse HTML → Extract books → Add records**
+print(next_url(response, soup))
+```
 
-Pagination allows us to scale beyond the first 20 books.
+`urljoin()` resolves a relative link against the current page.
+
+## Follow each new link once
+
+```{python}
+#| echo: true
+def collect_catalog(response, soup, records):
+    all_records = [row.copy() for row in records]
+    seen = {response.url}
+    while url := next_url(response, soup):
+        if url in seen:
+            raise ValueError("Repeated catalog page")
+        seen.add(url)
+        sleep(1)
+        response = get_page(url)
+        soup = parse_page(response)
+        books = soup.select("article.product_pod")
+        rows = collect_books(books)
+        add_details(books, rows)
+        clean_prices(rows)
+        all_records.extend(rows)
+    return all_records
+```
+
+Call `collect_catalog(response, soup, records)` for all pages.
+The plot still uses only the first 20 books.
 
 
 ## When scraping becomes difficult
